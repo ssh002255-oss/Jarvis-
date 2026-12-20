@@ -1,8 +1,62 @@
-ONLINE
-⚙
-
-
-
-J.A.R.V.I.S.
-
-🎤 ➤
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071323">
+<title>JARVIS AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071323;color:#d9f5ff;font-family:Arial,sans-serif;min-height:100vh;display:flex;justify-content:center}
+.app{width:100%;max-width:480px;padding:25px 20px;text-align:center}
+.status{color:#50e5b0;font-size:12px;letter-spacing:3px;margin-top:25px}
+h1{font-size:34px;letter-spacing:7px;color:#8be7ff;margin:15px 0}
+.sub{color:#739bb6;font-size:12px;letter-spacing:2px}
+.core{width:205px;height:205px;border:2px solid #24bce9;border-radius:50%;margin:55px auto 25px;display:grid;place-items:center;box-shadow:0 0 25px #087eae, inset 0 0 25px #087eae}
+.core span{font-size:65px;color:#8be7ff;text-shadow:0 0 20px #19b8ff}
+.message{min-height:55px;color:#b8eaff;margin:25px 0}
+button{border:1px solid #168ebc;background:#102b43;color:#b8edff;padding:15px 22px;border-radius:30px;font-size:15px;margin:6px}
+button:active{background:#17618b}
+input{width:100%;padding:16px;border-radius:25px;border:1px solid #168ebc;background:#10243a;color:white;font-size:15px;margin:15px 0}
+.send{background:#087fa9}
+.footer{color:#587c96;font-size:11px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="status">● SYSTEM ONLINE</div>
+<h1>J.A.R.V.I.S.</h1>
+<div class="sub">PERSONAL AI ASSISTANT</div>
+<div class="core"><span>◉</span></div>
+<div class="message" id="reply">Hello Shahid. I am ready to assist you.</div>
+<button onclick="listen()">🎙 Speak to JARVIS</button>
+<input id="question" placeholder="Type your message here...">
+<button class="send" onclick="send()">Send message ➤</button>
+<div class="footer">JARVIS PERSONAL SYSTEM • VERSION 1.0</div>
+</div>
+<script>
+const reply=document.getElementById('reply');
+function answer(q){
+let a='I received your message: '+q+'. My AI brain will be connected in the next stage.';
+reply.textContent=a;
+if('speechSynthesis' in window){
+speechSynthesis.cancel();
+speechSynthesis.speak(new SpeechSynthesisUtterance(a));
+}
+}
+function send(){
+let q=document.getElementById('question').value.trim();
+if(q)answer(q);
+}
+function listen(){
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){reply.textContent='Voice recognition is not supported in this browser. Please type your message.';return;}
+const r=new SR();
+r.lang='en-IN';
+r.onresult=e=>{document.getElementById('question').value=e.results[0][0].transcript;send();};
+r.onerror=()=>reply.textContent='Microphone error. Please allow microphone access or type your message.';
+r.start();
+}
+</script>
+</body>
+</html>
