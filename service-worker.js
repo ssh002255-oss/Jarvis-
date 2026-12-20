@@ -1,4 +1,3 @@
-
 const CACHE_NAME = "jarvis-shell-v1";
 const FILES = [
   "./",
