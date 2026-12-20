@@ -2,119 +2,96 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d19">
-  <meta name="description" content="JARVIS Advanced AI Trading Analyst">
-  <title>JARVIS - Advanced AI</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
+  <title>JARVIS AI</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-icon">J</div>
-      <div><h1>JARVIS</h1><span>ADVANCED INTELLIGENCE</span></div>
-    </div>
-    <div class="status"><i></i> SYSTEM READY</div>
-  </header>
-
-  <main>
-    <section class="hero">
-      <div class="orb"><div class="orb-core">J</div></div>
-      <p class="eyebrow">PERSONAL AI ASSISTANT</p>
-      <h2>Welcome to JARVIS</h2>
-      <p>Your intelligent market analysis companion.</p>
-    </section>
-
-    <section class="panel">
-      <div class="section-heading"><h3>Market Scanner</h3><span>01 / MARKET</span></div>
-      <label for="market">Select market</label>
-      <select id="market">
-        <option value="crypto">Crypto - Bitcoin / Ethereum / Altcoins</option>
-        <option value="gold">Gold - XAU/USD</option>
-        <option value="silver">Silver - XAG/USD</option>
-        <option value="forex">Forex - Currency pairs</option>
-        <option value="stocks">Indian stocks</option>
-        <option value="nifty">Nifty 50</option>
-        <option value="banknifty">Bank Nifty</option>
-        <option value="options">Indian options</option>
-      </select>
-
-      <label for="symbol">Trading symbol</label>
-      <input id="symbol" placeholder="Example: BTCUSDT, XAUUSD, NIFTY">
-
-      <label for="timeframe">Chart timeframe</label>
-      <select id="timeframe">
-        <option value="1m">1 Minute</option>
-        <option value="5m" selected>5 Minutes</option>
-        <option value="15m">15 Minutes</option>
-        <option value="30m">30 Minutes</option>
-        <option value="1h">1 Hour</option>
-        <option value="4h">4 Hours</option>
-        <option value="1d">1 Day</option>
-      </select>
-    </section>
-
-    <section class="panel">
-      <div class="section-heading">
-        <h3>Chart Scanner</h3>
-        <span id="uploadCount">0 images</span>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">J</div>
+        <div>
+          <h1>JARVIS</h1>
+          <p>PERSONAL AI ASSISTANT</p>
+        </div>
       </div>
-      <p class="muted">Upload previous-day and current market chart screenshots.</p>
-      <label class="upload-box" for="chartImages">
-        <span class="upload-icon">＋</span>
-        <strong>Upload chart screenshots</strong>
-        <span>Choose one or multiple images</span>
-      </label>
-      <input type="file" id="chartImages" accept="image/*" multiple hidden>
-      <div id="imagePreview" class="image-preview"></div>
-      <button id="analyzeBtn" class="primary-btn" disabled>ANALYSE MARKET</button>
-      <p class="small-note">Only upload charts you are allowed to share. Image limits will depend on the connected AI service.</p>
-    </section>
+      <span class="status"><i></i> ONLINE</span>
+    </header>
 
-    <section class="panel">
-      <div class="section-heading"><h3>Trading Intelligence</h3><span>02 / ANALYSIS</span></div>
-      <div id="signalResult" class="signal-result">
-        <div class="signal-icon">◈</div>
-        <h2>AWAITING CHART</h2>
-        <p>Upload chart screenshots to request an AI analysis.</p>
-      </div>
-      <div class="metrics">
-        <div class="metric"><span>Trend</span><strong id="trend">--</strong></div>
-        <div class="metric"><span>Signal</span><strong id="signal">--</strong></div>
-        <div class="metric"><span>Confidence</span><strong id="confidence">--</strong></div>
-        <div class="metric"><span>Risk</span><strong id="risk">--</strong></div>
-      </div>
-      <div class="trade-levels">
-        <div><span>Entry</span><strong id="entry">--</strong></div>
-        <div><span>Stop Loss</span><strong id="stopLoss">--</strong></div>
-        <div><span>Target</span><strong id="target">--</strong></div>
-      </div>
-      <div class="analysis-reason">
-        <h4>JARVIS Explanation</h4>
-        <p id="reason">No analysis available yet.</p>
-      </div>
-    </section>
+    <main>
+      <section class="hero">
+        <p class="eyebrow">YOUR AI ASSISTANT</p>
+        <h2>How can I help you?</h2>
+        <p class="subheading">Tap J to start or stop voice mode</p>
 
-    <section class="panel">
-      <div class="section-heading"><h3>Talk to JARVIS</h3><span>03 / ASSISTANT</span></div>
-      <div id="chatMessages" class="chat-messages">
-        <div class="message assistant">Hello! I am JARVIS. Upload a chart or ask me a question.</div>
-      </div>
-      <div class="chat-input">
-        <input id="userInput" placeholder="Ask JARVIS anything...">
-        <button id="sendBtn" aria-label="Send">➤</button>
-      </div>
-      <button id="voiceBtn" class="voice-btn">🎙 Talk to JARVIS</button>
-    </section>
+        <button id="voiceBtn" class="orb-button" aria-label="Toggle voice mode">
+          <span class="orb-ring"></span>
+          <span class="orb-letter">J</span>
+        </button>
 
-    <footer>JARVIS AI · TRADING INTELLIGENCE
-      <p>Signals are estimates, not guaranteed predictions. Verify before trading.</p>
-    </footer>
-  </main>
-</div>
-<script src="./script.js"></script>
+        <p id="voiceStatus" class="voice-status">VOICE MODE OFF</p>
+        <p class="hint">Tap once to listen · Tap again to stop</p>
+      </section>
+
+      <section class="chat-panel">
+        <div class="panel-heading">
+          <h3>Conversation</h3>
+          <button id="clearChat" class="text-button">Clear chat</button>
+        </div>
+
+        <div id="chatMessages" class="messages" aria-live="polite">
+          <div class="message assistant">
+            <div class="message-label">JARVIS</div>
+            <div class="bubble">Hello! I am JARVIS. How can I help you today?</div>
+          </div>
+        </div>
+
+        <form id="chatForm" class="composer">
+          <input id="userInput" type="text"
+            placeholder="Type your message..." autocomplete="off">
+          <button type="submit" class="send-button" aria-label="Send">
+            ➤
+          </button>
+        </form>
+      </section>
+
+      <section class="trading-panel">
+        <div class="panel-heading">
+          <h3>Trading Analysis</h3>
+          <span class="coming">AI CONNECTION PENDING</span>
+        </div>
+
+        <label for="marketSelect">Select market</label>
+        <select id="marketSelect">
+          <option value="Crypto">Crypto</option>
+          <option value="Gold">Gold</option>
+          <option value="Silver">Silver</option>
+          <option value="Forex">Forex</option>
+          <option value="Stocks">Indian Stocks</option>
+          <option value="Nifty">Nifty</option>
+          <option value="Bank Nifty">Bank Nifty</option>
+          <option value="Options">Options</option>
+        </select>
+
+        <label for="chartImages">Upload chart screenshots</label>
+        <input id="chartImages" type="file" accept="image/*" multiple>
+        <div id="imagePreview" class="image-preview"></div>
+
+        <button id="analyzeBtn" class="analyze-button">
+          Analyze Charts
+        </button>
+        <p class="disclaimer">
+          Chart analysis will work after Gemini and Cloudflare are connected.
+          Signals are not guaranteed.
+        </p>
+      </section>
+    </main>
+
+    <footer>JARVIS AI · YOUR PERSONAL ASSISTANT</footer>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>
