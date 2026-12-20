@@ -1,4 +1,4 @@
-const CACHE_NAME = "jarvis-shell-v1";
+const CACHE_NAME = "const CACHE_NAME = "jarvis-shell-v2";
 const FILES = [
   "./",
   "./index.html",
