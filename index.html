@@ -1,62 +1,88 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#071323">
-<title>JARVIS AI</title>
+<html lang="hi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#071323;color:#d9f5ff;font-family:Arial,sans-serif;min-height:100vh;display:flex;justify-content:center}
-.app{width:100%;max-width:480px;padding:25px 20px;text-align:center}
-.status{color:#50e5b0;font-size:12px;letter-spacing:3px;margin-top:25px}
-h1{font-size:34px;letter-spacing:7px;color:#8be7ff;margin:15px 0}
-.sub{color:#739bb6;font-size:12px;letter-spacing:2px}
-.core{width:205px;height:205px;border:2px solid #24bce9;border-radius:50%;margin:55px auto 25px;display:grid;place-items:center;box-shadow:0 0 25px #087eae, inset 0 0 25px #087eae}
-.core span{font-size:65px;color:#8be7ff;text-shadow:0 0 20px #19b8ff}
-.message{min-height:55px;color:#b8eaff;margin:25px 0}
-button{border:1px solid #168ebc;background:#102b43;color:#b8edff;padding:15px 22px;border-radius:30px;font-size:15px;margin:6px}
-button:active{background:#17618b}
-input{width:100%;padding:16px;border-radius:25px;border:1px solid #168ebc;background:#10243a;color:white;font-size:15px;margin:15px 0}
-.send{background:#087fa9}
-.footer{color:#587c96;font-size:11px;margin-top:40px}
-</style>
-</head>
-<body>
-<div class="app">
-<div class="status">● SYSTEM ONLINE</div>
-<h1>J.A.R.V.I.S.</h1>
-<div class="sub">PERSONAL AI ASSISTANT</div>
-<div class="core"><span>◉</span></div>
-<div class="message" id="reply">Hello Shahid. I am ready to assist you.</div>
-<button onclick="listen()">🎙 Speak to JARVIS</button>
-<input id="question" placeholder="Type your message here...">
-<button class="send" onclick="send()">Send message ➤</button>
-<div class="footer">JARVIS PERSONAL SYSTEM • VERSION 1.0</div>
-</div>
+body{font-family:sans-serif;background:#0b1020;color:#fff;text-align:center;padding:30px}
+button{font-size:22px;padding:20px 40px;border-radius:50px;border:0;background:#2b7cff;color:#fff}
+#t{margin-top:25px;font-size:18px}
+</style></head><body>
+<h1>JARVIS</h1>
+<button id="b">🎤 Bolo</button>
+<p id="t"></p>
 <script>
-const reply=document.getElementById('reply');
-function answer(q){
-let a='I received your message: '+q+'. My AI brain will be connected in the next stage.';
-reply.textContent=a;
-if('speechSynthesis' in window){
-speechSynthesis.cancel();
-speechSynthesis.speak(new SpeechSynthesisUtterance(a));
+// Yahan apne contacts likho: naam chhota aur English letters mein, number country code ke saath (91 = India)
+const contacts = {
+  "mummy": "919999999999",
+  "papa": "918888888888"
+};
+
+const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+const t = document.getElementById("t");
+
+function say(x){
+  t.textContent = x;
+  const u = new SpeechSynthesisUtterance(x);
+  u.lang = "hi-IN";
+  speechSynthesis.speak(u);
 }
+
+function clean(s, words){
+  words.forEach(w => s = s.split(w).join(" "));
+  return s.replace(/\s+/g," ").trim();
 }
-function send(){
-let q=document.getElementById('question').value.trim();
-if(q)answer(q);
+
+function run(s){
+  s = s.toLowerCase();
+
+  // WhatsApp message: "whatsapp mummy hello kaise ho"
+  for (const name in contacts){
+    if (s.includes("whatsapp") && s.includes(name)){
+      const msg = clean(s.split(name)[1] || "",
+        ["ko","message","msg","bhejo","bhej","karo","kro","likho"]);
+      say("WhatsApp khol raha hoon");
+      location.href = "https://wa.me/" + contacts[name] + "?text=" + encodeURIComponent(msg);
+      return;
+    }
+  }
+
+  // Sirf WhatsApp kholna
+  if (s.includes("whatsapp")){
+    say("WhatsApp khol raha hoon");
+    location.href = "whatsapp://";
+    return;
+  }
+
+  // YouTube
+  if (s.includes("youtube")){
+    const q = clean(s, ["youtube","open","kholo","khol","search","karo","kro","par","pe","chalao"]);
+    say("YouTube khol raha hoon");
+    location.href = q ? "https://www.youtube.com/results?search_query=" + encodeURIComponent(q)
+                      : "https://www.youtube.com";
+    return;
+  }
+
+  // Google
+  if (s.includes("google") || s.includes("search")){
+    const q = clean(s, ["google","open","kholo","khol","search","karo","kro","par","pe","mein","me"]);
+    say("Google par dhoond raha hoon");
+    location.href = q ? "https://www.google.com/search?q=" + encodeURIComponent(q)
+                      : "https://www.google.com";
+    return;
+  }
+
+  say("Ye command mujhe samajh nahi aaya: " + s);
 }
-function listen(){
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR){reply.textContent='Voice recognition is not supported in this browser. Please type your message.';return;}
-const r=new SR();
-r.lang='en-IN';
-r.onresult=e=>{document.getElementById('question').value=e.results[0][0].transcript;send();};
-r.onerror=()=>reply.textContent='Microphone error. Please allow microphone access or type your message.';
-r.start();
-}
+
+document.getElementById("b").onclick = () => {
+  if (!R){ say("Is browser mein voice support nahi hai"); return; }
+  const r = new R();
+  r.lang = "en-IN";
+  r.onresult = e => run(e.results[0][0].transcript);
+  r.onerror = () => say("Awaaz nahi sunai di, dobara try karo");
+  r.start();
+  t.textContent = "Sun raha hoon...";
+};
 </script>
-</body>
-</html>
+</body></html>
