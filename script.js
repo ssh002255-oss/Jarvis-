@@ -1,152 +1,189 @@
-"use strict";
 
-// ---------- Storage (stays on your phone only) ----------
-const KEY = "jarvis-data-v1";
-let data = { history: [], memories: [], settings: { name: "Sir", voice: true, rate: 1 } };
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved) data = { ...data, ...saved, settings: { ...data.settings, ...saved.settings } };
-} catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} };
+const WORKER_URL = ""; // Cloudflare Worker URL baad mein yahan aayega
 
-// ---------- Elements ----------
-const $ = (id) => document.getElementById(id);
-const chat = $("chat"), input = $("input"), form = $("form"), mic = $("mic");
-const stateEl = $("state"), dlg = $("settings");
+const $ = id => document.getElementById(id);
+const fileInput = $("chartImages");
+const preview = $("imagePreview");
+const analyzeBtn = $("analyzeBtn");
+let selectedFiles = [];
 
-// ---------- Chat ----------
-function render(role, text) {
-  const d = document.createElement("div");
-  d.className = "msg " + role;
-  d.textContent = text;
-  chat.appendChild(d);
-  chat.scrollTop = chat.scrollHeight;
-}
-function add(role, text) {
-  render(role, text);
-  data.history.push({ role, text });
-  data.history = data.history.slice(-100);
-  save();
+function addMessage(message, type) {
+  const el = document.createElement("div");
+  el.className = "message " + type;
+  el.textContent = message;
+  $("chatMessages").appendChild(el);
+  $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
 }
 
-// ---------- Speech output ----------
-function speak(text) {
-  if (!data.settings.voice || !("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.rate = data.settings.rate;
-  u.pitch = 0.9;
-  const voices = speechSynthesis.getVoices();
-  const v = voices.find((x) => /en-GB/.test(x.lang)) || voices.find((x) => /^en/.test(x.lang));
-  if (v) u.voice = v;
-  u.onstart = () => setState("speaking", "SPEAKING");
-  u.onend = u.onerror = () => setState("", "ONLINE");
-  speechSynthesis.speak(u);
-}
-function setState(cls, label) {
-  document.body.classList.remove("listening", "speaking");
-  if (cls) document.body.classList.add(cls);
-  stateEl.textContent = label;
+function updateCount() {
+  $("uploadCount").textContent = selectedFiles.length + " images";
+  analyzeBtn.disabled = selectedFiles.length === 0;
 }
 
-// ---------- JARVIS brain (runs fully offline, no API needed) ----------
-const jokes = [
-  "I would tell you a UDP joke, but you might not get it.",
-  "Why do programmers prefer dark mode? Because light attracts bugs.",
-  "I tried to catch some fog earlier. I mist."
-];
-function brain(raw) {
-  const q = raw.toLowerCase().trim();
-  const name = data.settings.name;
-  let m;
-
-  if ((m = raw.match(/^remember(?: that)?\s+(.+)/i))) {
-    data.memories.push(m[1]); save(); refreshMem();
-    return `Noted, ${name}. I will remember that ${m[1]}.`;
-  }
-  if (/what do you (remember|know)|my memories/.test(q)) {
-    return data.memories.length
-      ? "Here is what I remember: " + data.memories.join("; ") + "."
-      : "My memory banks are empty. Say 'remember that' followed by anything.";
-  }
-  if (/forget everything/.test(q)) { data.memories = []; save(); refreshMem(); return "Memory cleared."; }
-  if ((m = raw.match(/my name is\s+([\w\s'-]{1,30})/i))) {
-    data.settings.name = m[1].trim(); save();
-    return `A pleasure, ${data.settings.name}. I will call you that from now on.`;
-  }
-  if (/\b(time)\b/.test(q)) return "It is " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".";
-  if (/\b(date|day|today)\b/.test(q)) return "Today is " + new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + ".";
-  if (/^(hi|hello|hey|good (morning|afternoon|evening))/.test(q)) return `Hello, ${name}. How may I assist you?`;
-  if (/how are you/.test(q)) return "All systems operational, thank you for asking.";
-  if (/who are you|your name/.test(q)) return "I am JARVIS, your personal assistant, running right here on your phone.";
-  if (/joke/.test(q)) return jokes[Math.floor(Math.random() * jokes.length)];
-  if (/thank/.test(q)) return `You are most welcome, ${name}.`;
-  if (/clear chat/.test(q)) { clearChat(); return "Chat history cleared."; }
-  if (/help|what can you do/.test(q)) return "I can tell the time and date, do math, remember things, tell jokes, and chat. Try: 'remember that my passport is in the drawer'.";
-
-  const math = q.replace(/what is|what's|calculate|equals|=|\?/g, "").replace(/x/g, "*").replace(/plus/g, "+").replace(/minus/g, "-").replace(/times/g, "*").replace(/divided by/g, "/").trim();
-  if (/^[\d+\-*/().%\s]+$/.test(math) && /\d/.test(math) && /[+\-*/%]/.test(math)) {
-    try { const r = Function('"use strict";return (' + math + ")")(); if (isFinite(r)) return `That comes to ${+r.toFixed(6)}.`; } catch (e) {}
-  }
-  return "I do not have an answer for that yet, " + name + ". I can handle time, math, memory and small talk for now.";
+function renderPreviews() {
+  preview.innerHTML = "";
+  selectedFiles.forEach((file, index) => {
+    const wrap = document.createElement("div");
+    wrap.className = "preview-item";
+    const img = document.createElement("img");
+    img.alt = "Chart screenshot " + (index + 1);
+    const remove = document.createElement("button");
+    remove.className = "remove-image";
+    remove.textContent = "×";
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      selectedFiles.splice(index, 1);
+      renderPreviews();
+      updateCount();
+    });
+    const reader = new FileReader();
+    reader.onload = () => { img.src = reader.result; };
+    reader.readAsDataURL(file);
+    wrap.append(img, remove);
+    preview.appendChild(wrap);
+  });
+  updateCount();
 }
 
-function handle(text) {
-  text = text.trim();
-  if (!text) return;
-  add("user", text);
-  setTimeout(() => { const r = brain(text); add("bot", r); speak(r); }, 350);
-}
-
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const t = input.value; input.value = "";
-  handle(t);
+fileInput.addEventListener("change", () => {
+  const incoming = Array.from(fileInput.files || [])
+    .filter(file => file.type.startsWith("image/"));
+  selectedFiles = selectedFiles.concat(incoming);
+  renderPreviews();
+  fileInput.value = "";
 });
 
-// ---------- Microphone ----------
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null;
-if (SR) {
-  rec = new SR();
-  rec.lang = "en-US";
-  rec.interimResults = false;
-  rec.onstart = () => { mic.classList.add("on"); setState("listening", "LISTENING"); };
-  rec.onend = () => { mic.classList.remove("on"); if (!document.body.classList.contains("speaking")) setState("", "ONLINE"); };
-  rec.onerror = () => { add("bot", "I could not hear you. Check that Safari has microphone and Siri dictation permission."); };
-  rec.onresult = (e) => handle(e.results[0][0].transcript);
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({
+      name: file.name,
+      mimeType: file.type,
+      data: String(reader.result).split(",")[1]
+    });
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
-mic.addEventListener("click", () => {
-  if (!rec) { add("bot", "Voice input is not supported in this browser. You can type instead."); return; }
-  speechSynthesis.cancel();
-  try { rec.start(); } catch (e) { rec.stop(); }
+
+function resetAnalysis() {
+  $("trend").textContent = "--";
+  $("signal").textContent = "--";
+  $("confidence").textContent = "--";
+  $("risk").textContent = "--";
+  $("entry").textContent = "--";
+  $("stopLoss").textContent = "--";
+  $("target").textContent = "--";
+}
+
+function showAnalysis(data) {
+  const signal = String(data.signal || "WAIT").toUpperCase();
+  const allowed = ["BUY", "SELL", "WAIT"];
+  const safeSignal = allowed.includes(signal) ? signal : "WAIT";
+
+  $("signalResult").innerHTML = "";
+  const heading = document.createElement("h2");
+  heading.textContent = safeSignal;
+  const explanation = document.createElement("p");
+  explanation.textContent = data.summary || "Review the chart and risk before acting.";
+  $("signalResult").append(heading, explanation);
+
+  $("trend").textContent = data.trend || "Unknown";
+  $("signal").textContent = safeSignal;
+  $("confidence").textContent =
+    data.confidence == null ? "Not provided" : String(data.confidence) + "%";
+  $("risk").textContent = data.risk || "Not assessed";
+  $("entry").textContent = data.entry || "--";
+  $("stopLoss").textContent = data.stopLoss || "--";
+  $("target").textContent = data.target || "--";
+  $("reason").textContent = data.reason || "No detailed explanation returned.";
+}
+
+analyzeBtn.addEventListener("click", async () => {
+  if (!WORKER_URL) {
+    addMessage("Chart upload is ready. AI analysis will work after Cloudflare and Gemini are connected.", "assistant");
+    return;
+  }
+
+  analyzeBtn.disabled = true;
+  analyzeBtn.textContent = "ANALYSING...";
+  resetAnalysis();
+
+  try {
+    const images = await Promise.all(selectedFiles.map(fileToBase64));
+    const response = await fetch(WORKER_URL + "/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        market: $("market").value,
+        symbol: $("symbol").value,
+        timeframe: $("timeframe").value,
+        images
+      })
+    });
+
+    if (!response.ok) throw new Error("Analysis request failed: " + response.status);
+    const data = await response.json();
+    showAnalysis(data);
+  } catch (error) {
+    addMessage("Analysis error: " + error.message, "assistant");
+  } finally {
+    analyzeBtn.disabled = selectedFiles.length === 0;
+    analyzeBtn.textContent = "ANALYSE MARKET";
+  }
 });
 
-// ---------- Settings ----------
-function refreshMem() {
-  $("memList").innerHTML = "";
-  data.memories.forEach((t) => { const li = document.createElement("li"); li.textContent = t; $("memList").appendChild(li); });
-  if (!data.memories.length) $("memList").innerHTML = "<li>Nothing yet</li>";
+async function sendChat() {
+  const input = $("userInput");
+  const message = input.value.trim();
+  if (!message) return;
+
+  addMessage(message, "user");
+  input.value = "";
+
+  if (!WORKER_URL) {
+    addMessage("My AI connection is not configured yet. Connect Cloudflare and Gemini in the next setup step.", "assistant");
+    return;
+  }
+
+  try {
+    const response = await fetch(WORKER_URL + "/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message })
+    });
+    if (!response.ok) throw new Error("Chat request failed");
+    const data = await response.json();
+    addMessage(data.reply || "No reply received.", "assistant");
+  } catch (error) {
+    addMessage("Connection error: " + error.message, "assistant");
+  }
 }
-function clearChat() { data.history = []; save(); chat.innerHTML = ""; }
-$("settingsBtn").onclick = () => {
-  $("setName").value = data.settings.name;
-  $("setVoice").checked = data.settings.voice;
-  $("setRate").value = data.settings.rate;
-  refreshMem();
-  dlg.showModal();
-};
-$("setName").oninput = (e) => { data.settings.name = e.target.value || "Sir"; save(); };
-$("setVoice").onchange = (e) => { data.settings.voice = e.target.checked; save(); };
-$("setRate").oninput = (e) => { data.settings.rate = +e.target.value; save(); };
-$("clearMem").onclick = () => { data.memories = []; save(); refreshMem(); };
-$("clearChat").onclick = clearChat;
-$("closeSettings").onclick = () => dlg.close();
 
-// ---------- Start ----------
-data.history.forEach((m) => render(m.role, m.text));
-if (!data.history.length) add("bot", `Good day, ${data.settings.name}. JARVIS is online. Type or tap the microphone to begin.`);
+$("sendBtn").addEventListener("click", sendChat);
+$("userInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") sendChat();
+});
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("service-worker.js").catch(() => {});
+$("voiceBtn").addEventListener("click", () => {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    addMessage("Voice recognition is not supported in this browser. Please type your message.", "assistant");
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-IN";
+  recognition.onresult = event => {
+    $("userInput").value = event.results[0][0].transcript;
+    sendChat();
+  };
+  recognition.onerror = () => addMessage("Voice input could not be started. Try again.", "assistant");
+  recognition.start();
+});
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+  });
 }
