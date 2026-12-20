@@ -1,299 +1,285 @@
-const WORKER_URL = ""; // Cloudflare URL baad mein add hoga
-
 const $ = id => document.getElementById(id);
-const fileInput = $("chartImages");
-const preview = $("imagePreview");
-const analyzeBtn = $("analyzeBtn");
 
-let selectedFiles = [];
-let voiceEnabled = true;
+// Add your Cloudflare Worker URL here later.
+const WORKER_URL = "";
 
-// JARVIS VOICE ENGINE
+let voiceModeActive = false;
+let recognition = null;
+let isSpeaking = false;
+let availableVoices = [];
 
+const voiceBtn = $("voiceBtn");
+const voiceStatus = $("voiceStatus");
+const chatMessages = $("chatMessages");
+const userInput = $("userInput");
+
+function loadVoices() {
+  if ("speechSynthesis" in window) {
+    availableVoices = window.speechSynthesis.getVoices();
+  }
+}
+
+loadVoices();
+
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+// FEMALE VOICE
 function speakText(message) {
-  if (!voiceEnabled || !("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window)) return;
 
   const synth = window.speechSynthesis;
   synth.cancel();
 
-  const speech = new SpeechSynthesisUtterance(message);
+  isSpeaking = true;
 
+  const speech = new SpeechSynthesisUtterance(message);
   speech.lang = "hi-IN";
-  speech.rate = 0.88;
-  speech.pitch = 1.15;
+  speech.rate = 0.90;
+  speech.pitch = 1.10;
   speech.volume = 1;
 
-  function selectFemaleVoice() {
-    const voices = synth.getVoices();
+  const voices = synth.getVoices();
 
-    const preferredVoice =
-      voices.find(v => /female/i.test(v.name) && /hi-IN/i.test(v.lang)) ||
-      voices.find(v => /female/i.test(v.name) && /en-IN/i.test(v.lang)) ||
-      voices.find(v => /female/i.test(v.name) && /hi|en/i.test(v.lang)) ||
-      voices.find(v => /Google.*Hindi|Microsoft.*Heera|Samantha/i.test(v.name));
+  const femaleVoice =
+    voices.find(v => /female/i.test(v.name) && /hi-IN/i.test(v.lang)) ||
+    voices.find(v => /female/i.test(v.name) && /en-IN/i.test(v.lang)) ||
+    voices.find(v => /samantha|kavya|heera|google hindi/i.test(v.name)) ||
+    voices.find(v => /female/i.test(v.name)) ||
+    voices.find(v => /hi-IN/i.test(v.lang)) ||
+    voices.find(v => /en-IN/i.test(v.lang));
 
-    if (preferredVoice) {
-      speech.voice = preferredVoice;
-    }
-
-    synth.speak(speech);
+  if (femaleVoice) {
+    speech.voice = femaleVoice;
   }
 
-  if (synth.getVoices().length) {
-    selectFemaleVoice();
-  } else {
-    synth.onvoiceschanged = selectFemaleVoice;
-  }
+  speech.onend = () => {
+    isSpeaking = false;
+    if (voiceModeActive) startListening();
+  };
+
+  speech.onerror = () => {
+    isSpeaking = false;
+    if (voiceModeActive) startListening();
+  };
+
+  synth.speak(speech);
 }
 
-// CHAT MESSAGE
-function addMessage(message, type) {
-  const el = document.createElement("div");
-  el.className = "message " + type;
-  el.textContent = message;
+// CHAT MESSAGE DISPLAY
+function addMessage(message, sender) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "message " + sender;
 
-  $("chatMessages").appendChild(el);
-  $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
+  const label = document.createElement("div");
+  label.className = "message-label";
+  label.textContent = sender === "user" ? "YOU" : "JARVIS";
 
-  if (type === "assistant") {
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = message;
+
+  wrapper.appendChild(label);
+  wrapper.appendChild(bubble);
+  chatMessages.appendChild(wrapper);
+
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  if (sender === "assistant") {
     speakText(message);
   }
 }
 
-// IMAGE COUNT
-function updateCount() {
-  $("uploadCount").textContent = selectedFiles.length + " images";
-  analyzeBtn.disabled = selectedFiles.length === 0;
-}
-
-// IMAGE PREVIEW
-function renderPreviews() {
-  preview.innerHTML = "";
-
-  selectedFiles.forEach((file, index) => {
-    const wrap = document.createElement("div");
-    wrap.className = "preview-item";
-
-    const img = document.createElement("img");
-    img.alt = "Chart screenshot " + (index + 1);
-
-    const remove = document.createElement("button");
-    remove.className = "remove-image";
-    remove.textContent = "×";
-    remove.type = "button";
-
-    remove.addEventListener("click", () => {
-      selectedFiles.splice(index, 1);
-      renderPreviews();
-    });
-
-    const reader = new FileReader();
-    reader.onload = () => img.src = reader.result;
-    reader.readAsDataURL(file);
-
-    wrap.append(img, remove);
-    preview.appendChild(wrap);
-  });
-
-  updateCount();
-}
-
-// SELECT MULTIPLE SCREENSHOTS
-fileInput.addEventListener("change", () => {
-  const incoming = Array.from(fileInput.files || [])
-    .filter(file => file.type.startsWith("image/"));
-
-  selectedFiles = selectedFiles.concat(incoming);
-  renderPreviews();
-  fileInput.value = "";
-});
-
-// IMAGE CONVERSION
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => resolve({
-      name: file.name,
-      mimeType: file.type,
-      data: String(reader.result).split(",")[1]
-    });
-
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-// RESET ANALYSIS
-function resetAnalysis() {
-  ["trend", "signal", "confidence", "risk",
-   "entry", "stopLoss", "target"].forEach(id => {
-    $(id).textContent = "--";
-  });
-}
-
-// DISPLAY ANALYSIS
-function showAnalysis(data) {
-  const signal = String(data.signal || "WAIT").toUpperCase();
-  const safeSignal = ["BUY", "SELL", "WAIT"].includes(signal)
-    ? signal : "WAIT";
-
-  $("signalResult").innerHTML = "";
-
-  const heading = document.createElement("h2");
-  heading.textContent = safeSignal;
-
-  const explanation = document.createElement("p");
-  explanation.textContent = data.summary || "Review the chart before trading.";
-
-  $("signalResult").append(heading, explanation);
-
-  $("trend").textContent = data.trend || "Unknown";
-  $("signal").textContent = safeSignal;
-  $("confidence").textContent =
-    data.confidence == null ? "--" : data.confidence + "%";
-
-  $("risk").textContent = data.risk || "--";
-  $("entry").textContent = data.entry || "--";
-  $("stopLoss").textContent = data.stopLoss || "--";
-  $("target").textContent = data.target || "--";
-  $("reason").textContent = data.reason || "No detailed explanation.";
-
-  speakText(
-    "JARVIS analysis complete. " +
-    safeSignal + ". " +
-    (data.summary || "Please review the analysis.")
-  );
-}
-
-// ANALYSE CHART
-analyzeBtn.addEventListener("click", async () => {
+// AI CHAT CONNECTION
+async function getAIResponse(message) {
   if (!WORKER_URL) {
-    addMessage(
-      "My AI brain is not connected yet. Please connect Cloudflare and Gemini first.",
-      "assistant"
-    );
-    return;
-  }
-
-  analyzeBtn.disabled = true;
-  analyzeBtn.textContent = "ANALYSING...";
-  resetAnalysis();
-
-  try {
-    const images = await Promise.all(selectedFiles.map(fileToBase64));
-
-    const response = await fetch(WORKER_URL + "/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        market: $("market").value,
-        symbol: $("symbol").value,
-        timeframe: $("timeframe").value,
-        images
-      })
-    });
-
-    if (!response.ok) throw new Error("Analysis request failed");
-
-    const data = await response.json();
-    showAnalysis(data);
-
-  } catch (error) {
-    addMessage("Analysis error: " + error.message, "assistant");
-  } finally {
-    analyzeBtn.disabled = selectedFiles.length === 0;
-    analyzeBtn.textContent = "ANALYSE MARKET";
-  }
-});
-
-// CHAT SYSTEM
-async function sendChat() {
-  const input = $("userInput");
-  const message = input.value.trim();
-
-  if (!message) return;
-
-  addMessage(message, "user");
-  input.value = "";
-
-  if (!WORKER_URL) {
-    addMessage(
-      "Hello! I am JARVIS. My AI brain is not connected yet. We will activate it in the next setup.",
-      "assistant"
-    );
-    return;
+    return "I am JARVIS. My Gemini AI brain is not connected yet. Please connect Cloudflare and Gemini API to activate my full intelligence.";
   }
 
   try {
     const response = await fetch(WORKER_URL + "/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({ message })
     });
 
-    if (!response.ok) throw new Error("Chat connection failed");
+    if (!response.ok) {
+      throw new Error("AI connection failed");
+    }
 
     const data = await response.json();
-    addMessage(data.reply || "I could not get a response.", "assistant");
-
+    return data.reply || data.response || "I could not understand that.";
   } catch (error) {
-    addMessage("Connection error. Please try again.", "assistant");
+    return "Sorry, I cannot connect to my AI brain right now.";
   }
 }
 
-$("sendBtn").addEventListener("click", sendChat);
+async function sendChat() {
+  const message = userInput.value.trim();
+  if (!message) return;
 
-$("userInput").addEventListener("keydown", event => {
-  if (event.key === "Enter") sendChat();
+  userInput.value = "";
+  addMessage(message, "user");
+
+  if (recognition) {
+    try {
+      recognition.stop();
+    } catch (e) {}
+    recognition = null;
+  }
+
+  const reply = await getAIResponse(message);
+  addMessage(reply, "assistant");
+}
+
+$("chatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  sendChat();
 });
 
-// VOICE INPUT
-$("voiceBtn").addEventListener("click", () => {
+// VOICE LISTENING
+function startListening() {
+  if (!voiceModeActive || isSpeaking || recognition) return;
+
   const SpeechRecognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    addMessage(
-      "Voice recognition is not supported in this browser. Please type your message.",
-      "assistant"
-    );
+    voiceStatus.textContent = "VOICE NOT SUPPORTED";
+    stopVoiceMode();
     return;
   }
 
-  const recognition = new SpeechRecognition();
-  recognition.lang = "en-IN";
-  recognition.continuous = false;
-  recognition.interimResults = false;
+  const currentRecognition = new SpeechRecognition();
+  recognition = currentRecognition;
 
-  $("voiceBtn").textContent = "🎙 Listening...";
+  currentRecognition.lang = "en-IN";
+  currentRecognition.continuous = false;
+  currentRecognition.interimResults = false;
 
-  recognition.onresult = event => {
-    $("userInput").value = event.results[0][0].transcript;
-    sendChat();
+  currentRecognition.onresult = event => {
+    const transcript =
+      event.results[event.results.length - 1][0].transcript.trim();
+
+    if (transcript) {
+      userInput.value = transcript;
+      sendChat();
+    }
   };
 
-  recognition.onerror = () => {
-    addMessage("Microphone error. Please try again.", "assistant");
+  currentRecognition.onerror = event => {
+    if (event.error === "not-allowed") {
+      voiceStatus.textContent = "MICROPHONE PERMISSION NEEDED";
+      stopVoiceMode();
+    }
   };
 
-  recognition.onend = () => {
-    $("voiceBtn").textContent = "🎙 Talk to JARVIS";
+  currentRecognition.onend = () => {
+    if (recognition === currentRecognition) {
+      recognition = null;
+    }
+
+    if (voiceModeActive && !isSpeaking) {
+      setTimeout(startListening, 500);
+    }
   };
 
-  recognition.start();
+  try {
+    currentRecognition.start();
+  } catch (error) {
+    recognition = null;
+    if (voiceModeActive) {
+      setTimeout(startListening, 800);
+    }
+  }
+}
+
+// VOICE ON / OFF
+function startVoiceMode() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    voiceStatus.textContent = "VOICE NOT SUPPORTED IN THIS BROWSER";
+    return;
+  }
+
+  voiceModeActive = true;
+  voiceBtn.classList.add("listening");
+  voiceStatus.textContent = "VOICE MODE ACTIVE · LISTENING";
+  voiceStatus.classList.add("active");
+
+  startListening();
+}
+
+function stopVoiceMode() {
+  voiceModeActive = false;
+
+  if (recognition) {
+    const oldRecognition = recognition;
+    recognition = null;
+
+    try {
+      oldRecognition.stop();
+    } catch (error) {}
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  isSpeaking = false;
+  voiceBtn.classList.remove("listening");
+  voiceStatus.textContent = "VOICE MODE OFF";
+  voiceStatus.classList.remove("active");
+}
+
+voiceBtn.addEventListener("click", () => {
+  if (voiceModeActive) {
+    stopVoiceMode();
+  } else {
+    startVoiceMode();
+  }
 });
 
-// LOAD VOICES
-if ("speechSynthesis" in window) {
-  window.speechSynthesis.getVoices();
-}
+// CLEAR CHAT
+$("clearChat").addEventListener("click", () => {
+  chatMessages.innerHTML = "";
+});
 
-// SERVICE WORKER
-if ("serviceWorker" in navigator && location.protocol === "https:") {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js")
-      .catch(error => console.log("Service worker error:", error));
+// CHART IMAGE PREVIEW
+$("chartImages").addEventListener("change", event => {
+  const preview = $("imagePreview");
+  preview.innerHTML = "";
+
+  Array.from(event.target.files).forEach(file => {
+    if (!file.type.startsWith("image/")) return;
+
+    const image = document.createElement("img");
+    image.src = URL.createObjectURL(file);
+    image.alt = "Chart screenshot";
+    preview.appendChild(image);
   });
-}
+});
+
+// TRADING ANALYSIS PLACEHOLDER
+$("analyzeBtn").addEventListener("click", () => {
+  const files = $("chartImages").files;
+  const market = $("marketSelect").value;
+
+  if (!files.length) {
+    alert("Please upload at least one chart screenshot.");
+    return;
+  }
+
+  addMessage(
+    "You selected " + market + " and uploaded " +
+    files.length + " chart screenshot(s). Gemini chart analysis will activate after Cloudflare connection.",
+    "assistant"
+  );
+});
