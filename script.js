@@ -1,4 +1,3 @@
-
 const WORKER_URL = ""; // Cloudflare Worker URL baad mein yahan aayega
 
 const $ = id => document.getElementById(id);
