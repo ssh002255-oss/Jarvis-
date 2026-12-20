@@ -9,25 +9,41 @@ let selectedFiles = [];
 let voiceEnabled = true;
 
 // JARVIS VOICE ENGINE
+
 function speakText(message) {
   if (!voiceEnabled || !("speechSynthesis" in window)) return;
 
-  window.speechSynthesis.cancel();
+  const synth = window.speechSynthesis;
+  synth.cancel();
 
   const speech = new SpeechSynthesisUtterance(message);
-  speech.lang = "en-IN";
-  speech.rate = 0.95;
-  speech.pitch = 1;
+
+  speech.lang = "hi-IN";
+  speech.rate = 0.88;
+  speech.pitch = 1.15;
   speech.volume = 1;
 
-  const voices = window.speechSynthesis.getVoices();
-  const preferredVoice =
-    voices.find(v => v.lang === "en-IN") ||
-    voices.find(v => v.lang.startsWith("en"));
+  function selectFemaleVoice() {
+    const voices = synth.getVoices();
 
-  if (preferredVoice) speech.voice = preferredVoice;
+    const preferredVoice =
+      voices.find(v => /female/i.test(v.name) && /hi-IN/i.test(v.lang)) ||
+      voices.find(v => /female/i.test(v.name) && /en-IN/i.test(v.lang)) ||
+      voices.find(v => /female/i.test(v.name) && /hi|en/i.test(v.lang)) ||
+      voices.find(v => /Google.*Hindi|Microsoft.*Heera|Samantha/i.test(v.name));
 
-  window.speechSynthesis.speak(speech);
+    if (preferredVoice) {
+      speech.voice = preferredVoice;
+    }
+
+    synth.speak(speech);
+  }
+
+  if (synth.getVoices().length) {
+    selectFemaleVoice();
+  } else {
+    synth.onvoiceschanged = selectFemaleVoice;
+  }
 }
 
 // CHAT MESSAGE
