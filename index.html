@@ -1,97 +1,38 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#071426">
-  <title>JARVIS AI</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050b18"><meta name="description" content="JARVIS personal AI assistant">
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css">
+<title>JARVIS AI</title>
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="logo">J</div>
-        <div>
-          <h1>JARVIS</h1>
-          <p>PERSONAL AI ASSISTANT</p>
-        </div>
-      </div>
-      <span class="status"><i></i> ONLINE</span>
-    </header>
-
-    <main>
-      <section class="hero">
-        <p class="eyebrow">YOUR AI ASSISTANT</p>
-        <h2>How can I help you?</h2>
-        <p class="subheading">Tap J to start or stop voice mode</p>
-
-        <button id="voiceBtn" class="orb-button" aria-label="Toggle voice mode">
-          <span class="orb-ring"></span>
-          <span class="orb-letter">J</span>
-        </button>
-
-        <p id="voiceStatus" class="voice-status">VOICE MODE OFF</p>
-        <p class="hint">Tap once to listen · Tap again to stop</p>
-      </section>
-
-      <section class="chat-panel">
-        <div class="panel-heading">
-          <h3>Conversation</h3>
-          <button id="clearChat" class="text-button">Clear chat</button>
-        </div>
-
-        <div id="chatMessages" class="messages" aria-live="polite">
-          <div class="message assistant">
-            <div class="message-label">JARVIS</div>
-            <div class="bubble">Hello! I am JARVIS. How can I help you today?</div>
-          </div>
-        </div>
-
-        <form id="chatForm" class="composer">
-          <input id="userInput" type="text"
-            placeholder="Type your message..." autocomplete="off">
-          <button type="submit" class="send-button" aria-label="Send">
-            ➤
-          </button>
-        </form>
-      </section>
-
-      <section class="trading-panel">
-        <div class="panel-heading">
-          <h3>Trading Analysis</h3>
-          <span class="coming">AI CONNECTION PENDING</span>
-        </div>
-
-        <label for="marketSelect">Select market</label>
-        <select id="marketSelect">
-          <option value="Crypto">Crypto</option>
-          <option value="Gold">Gold</option>
-          <option value="Silver">Silver</option>
-          <option value="Forex">Forex</option>
-          <option value="Stocks">Indian Stocks</option>
-          <option value="Nifty">Nifty</option>
-          <option value="Bank Nifty">Bank Nifty</option>
-          <option value="Options">Options</option>
-        </select>
-
-        <label for="chartImages">Upload chart screenshots</label>
-        <input id="chartImages" type="file" accept="image/*" multiple>
-        <div id="imagePreview" class="image-preview"></div>
-
-        <button id="analyzeBtn" class="analyze-button">
-          Analyze Charts
-        </button>
-        <p class="disclaimer">
-          Chart analysis will work after Gemini and Cloudflare are connected.
-          Signals are not guaranteed.
-        </p>
-      </section>
-    </main>
-
-    <footer>JARVIS AI · YOUR PERSONAL ASSISTANT</footer>
-  </div>
-
-  <script src="script.js"></script>
-</body>
-</html>
+<div class="app">
+<header><div class="brand"><span class="brand-mark">J</span><div><b>J.A.R.V.I.S</b><small>PERSONAL AI SYSTEM</small></div></div><span id="status" class="status">OFFLINE</span></header>
+<main>
+<section class="hero">
+<div class="rings" id="rings"><button id="voiceBtn" aria-label="Activate voice assistant"><span class="core">J</span></button></div>
+<div class="hero-title">JARVIS <span>ONLINE</span></div><p id="voiceState">Tap the J button to start voice mode</p>
+</section>
+<section class="panel">
+<div class="panel-head"><h2>Conversation</h2><button id="clearBtn" class="quiet">Clear</button></div>
+<div id="messages" class="messages"><div class="bubble assistant">Hello. I am ready. Aap mujhse Hindi ya English mein baat kar sakte hain.</div></div>
+<div class="composer"><textarea id="chatInput" rows="1" placeholder="Message JARVIS..."></textarea><button id="sendBtn">SEND</button></div>
+</section>
+<section class="panel trade">
+<div class="panel-head"><div><h2>Advanced Trading Analysis</h2><small>Multi-timeframe chart screenshot analysis</small></div><span class="tag">VISION AI</span></div>
+<p class="hint">Dhan ya kisi chart app se screenshots upload karein. Har screenshot ka timeframe select karein. JARVIS visible evidence ke basis par BUY / SELL / WAIT analysis dega.</p>
+<div id="uploads" class="uploads"></div>
+<label class="upload-btn" for="chartFiles">＋ Add chart screenshots</label><input id="chartFiles" type="file" accept="image/*" multiple hidden>
+<div class="trade-controls">
+<label>Instrument<input id="instrument" placeholder="e.g. NIFTY, BANKNIFTY, BTC"></label>
+<label>Current price (optional)<input id="price" inputmode="decimal" placeholder="Enter if visible/known"></label>
+</div>
+<button id="analyzeBtn" class="analyze">ANALYZE ALL CHARTS</button>
+<div id="analysisResult" class="analysis-result">Analysis will appear here.</div>
+</section>
+</main>
+<footer>JARVIS • AI can be wrong. Verify every trade before acting.</footer>
+</div>
+<script src="script.js"></script>
+</body></html>
