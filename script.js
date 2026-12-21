@@ -4,7 +4,7 @@
 // ==========================================
 
 // Cloudflare Worker URL yahan baad mein add karna hai.
-const WORKER_URL = "";
+const WORKER_URL = "https://jarvisa-ai.ssh002255.workers.dev/";
 
 const $ = id => document.getElementById(id);
 const messages = $("messages");
