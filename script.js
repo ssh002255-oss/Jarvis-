@@ -1,4 +1,4 @@
-const WORKER_URL = "https://jarvisa-ai.ssh002255.workers.dev/";
+const WORKER_URL = "https://jarvisa-ai.ssh002255.workers.dev";
 
 const $ = id => document.getElementById(id);
 
