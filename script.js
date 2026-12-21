@@ -61,8 +61,29 @@ function setStatus(on) {
 }
 
 // ==========================================
-// VOICE OUTPUT
+// VOICE OUTPUT (FEMALE SOFT VOICE)
 // ==========================================
+
+function pickFemaleVoice(wantHindi) {
+  const voices = speechSynthesis.getVoices();
+
+  // iPhone ki female voices: Lekha (Hindi), Veena (Indian English)
+  const order = wantHindi
+    ? ["lekha", "veena", "google hindi", "heera", "samantha"]
+    : ["veena", "lekha", "heera", "samantha", "karen", "moira"];
+
+  for (const name of order) {
+    const v = voices.find(x => x.name.toLowerCase().includes(name));
+    if (v) return v;
+  }
+
+  // Fallback: koi bhi Hindi ya Indian English voice
+  return (
+    voices.find(v => /^hi/i.test(v.lang)) ||
+    voices.find(v => /en-IN/i.test(v.lang)) ||
+    null
+  );
+}
 
 function speak(text) {
   if (!("speechSynthesis" in window)) {
@@ -77,20 +98,22 @@ function speak(text) {
 
   const utter = new SpeechSynthesisUtterance(content);
 
-  utter.lang = /[\u0900-\u097F]/.test(content) ? "hi-IN" : "en-IN";
-  utter.rate = 0.94;
-  utter.pitch = 1.05;
-  utter.volume = 1;
+  const hasHindi = /[\u0900-\u097F]/.test(content);
+  const isHinglish = /\b(hai|hoon|karo|kar|raha|ji|boliye|aap|mein|par|ke|ki|ko)\b/i.test(content);
 
-  const voices = speechSynthesis.getVoices();
+  const voice = pickFemaleVoice(hasHindi || isHinglish);
 
-  const preferredVoice = voices.find(v =>
-    /heera|priya|female|google hindi|google हिन्दी/i.test(v.name)
-  );
-
-  if (preferredVoice) {
-    utter.voice = preferredVoice;
+  if (voice) {
+    utter.voice = voice;
+    utter.lang = voice.lang;
+  } else {
+    utter.lang = hasHindi ? "hi-IN" : "en-IN";
   }
+
+  // Soft female tone
+  utter.rate = 0.92;
+  utter.pitch = 1.15;
+  utter.volume = 1;
 
   utter.onstart = () => {
     speaking = true;
