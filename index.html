@@ -1,113 +1,131 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050b18">
-<meta name="description" content="JARVIS personal AI assistant">
-<link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css">
-<title>JARVIS AI</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#050914">
+  <meta name="description" content="JARVIS Personal AI Voice Assistant">
+  <title>JARVIS AI</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
+  <div class="app">
 
-<header>
-  <div class="brand">
-    <span class="brand-mark">J</span>
-    <div>
-      <b>J.A.R.V.I.S</b>
-      <small>PERSONAL AI SYSTEM</small>
-    </div>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">J</div>
+        <div>
+          <h2>JARVIS<span> AI</span></h2>
+          <small>PERSONAL INTELLIGENCE</small>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="status-dot"></span>
+        <span id="status">ONLINE</span>
+        <button id="menuBtn" class="icon-btn" aria-label="Menu">☰</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="voiceScreen" class="voice-screen">
+        <div class="greeting">
+          <p class="eyebrow">YOUR PERSONAL AI</p>
+          <h1>How can I help<br><span>you today?</span></h1>
+          <p id="voiceStatus">Tap the JARVIS core to start talking</p>
+        </div>
+
+        <div class="orb-area">
+          <div class="orb-ring ring-one"></div>
+          <div class="orb-ring ring-two"></div>
+          <div class="orb-ring ring-three"></div>
+
+          <button id="orb" class="orb" aria-label="Start voice conversation">
+            <span class="orb-inner">
+              <span class="orb-letter">J</span>
+            </span>
+          </button>
+          <div class="orb-glow"></div>
+        </div>
+
+        <div id="wave" class="wave">
+          <i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i>
+        </div>
+
+        <p id="voiceHint" class="voice-hint">TAP TO TALK</p>
+
+        <div class="voice-controls">
+          <button id="muteBtn" class="round-control" title="Mute">♫</button>
+          <button id="voiceToggle" class="round-control active" title="Voice on/off">🎙</button>
+          <button id="endBtn" class="round-control end-control" title="End conversation">■</button>
+        </div>
+
+        <p class="language-label" id="languageLabel">LANGUAGE: AUTO</p>
+      </section>
+
+      <section class="chat-section">
+        <div class="section-heading">
+          <div>
+            <h3>Conversation</h3>
+            <small>Your AI assistant is ready</small>
+          </div>
+          <button id="clearChat" class="text-btn">Clear chat</button>
+        </div>
+
+        <div id="chatMessages" class="chat-messages">
+          <div class="message assistant">
+            <div class="avatar">J</div>
+            <div class="bubble">
+              Hello! I am JARVIS. Aap mujhse Hindi, Hinglish ya English mein baat kar sakte hain.
+            </div>
+          </div>
+        </div>
+
+        <div class="input-area">
+          <label class="attach-btn" for="chartFile">＋</label>
+          <input id="chartFile" type="file" accept="image/*" hidden>
+          <input id="userInput" type="text" placeholder="Message JARVIS..." autocomplete="off">
+          <button id="sendBtn" class="send-btn" aria-label="Send">➤</button>
+        </div>
+        <p class="input-note">JARVIS AI can make mistakes. Verify important information.</p>
+      </section>
+
+      <section class="quick-actions">
+        <button class="quick-card" data-command="Open Google">
+          <span>⌕</span><small>Google</small>
+        </button>
+        <button class="quick-card" data-command="Open YouTube">
+          <span>▶</span><small>YouTube</small>
+        </button>
+        <button class="quick-card" data-command="Set a reminder">
+          <span>◷</span><small>Reminder</small>
+        </button>
+        <button class="quick-card" data-command="Analyze my trading chart">
+          <span>⌁</span><small>Trading</small>
+        </button>
+      </section>
+    </main>
+
+    <footer>
+      <span>JARVIS AI</span>
+      <span>POWERED BY GEMINI</span>
+    </footer>
   </div>
-  <span id="status" class="status">OFFLINE</span>
-</header>
 
-<main>
-
-<section class="hero">
-  <div class="rings" id="rings">
-    <button id="voiceBtn" aria-label="Activate voice assistant">
-      <span class="core">J</span>
-    </button>
-  </div>
-  <div class="hero-title">JARVIS <span>ONLINE</span></div>
-  <p id="voiceState">Tap the J button to start voice mode</p>
-  <p id="wakeState">Wake word: Jarvis</p>
-</section>
-
-<section class="panel">
-  <div class="panel-head">
-    <h2>Conversation</h2>
-    <button id="clearBtn" class="quiet">Clear</button>
+  <div id="menuPanel" class="menu-panel hidden">
+    <button data-command="Open WhatsApp">WhatsApp</button>
+    <button data-command="Open Instagram">Instagram</button>
+    <button data-command="Open Facebook">Facebook</button>
+    <button data-command="Open Telegram">Telegram</button>
+    <button data-command="Open Gmail">Gmail</button>
+    <button data-command="Open Dhan">Dhan Trading</button>
+    <button id="reminderListBtn">My reminders</button>
+    <button id="closeMenu">Close</button>
   </div>
 
-  <div id="messages" class="messages">
-    <div class="bubble assistant">
-      Hello. I am ready. Aap mujhse Hindi ya English mein baat kar sakte hain.
-    </div>
-  </div>
-
-  <div class="composer">
-    <textarea id="chatInput" rows="1" placeholder="Message JARVIS..."></textarea>
-    <button id="sendBtn">SEND</button>
-  </div>
-</section>
-
-<section class="panel trade">
-
-  <div class="panel-head">
-    <div>
-      <h2>Advanced Trading Analysis</h2>
-      <small>Multi-timeframe chart screenshot analysis</small>
-    </div>
-    <span class="tag">VISION AI</span>
-  </div>
-
-  <p class="hint">
-    Dhan ya kisi chart app se screenshots upload karein.
-    Har screenshot ka timeframe select karein.
-    JARVIS visible evidence ke basis par BUY / SELL / WAIT analysis dega.
-  </p>
-
-  <div id="uploads" class="uploads"></div>
-
-  <label class="upload-btn" for="chartFiles">
-    ＋ Add chart screenshots
-  </label>
-
-  <input id="chartFiles" type="file" accept="image/*" multiple hidden>
-
-  <div class="trade-controls">
-    <label>
-      Instrument
-      <input id="instrument" placeholder="e.g. NIFTY, BANKNIFTY, BTC">
-    </label>
-
-    <label>
-      Current price (optional)
-      <input id="price" inputmode="decimal" placeholder="Enter if visible/known">
-    </label>
-  </div>
-
-  <button id="analyzeBtn" class="analyze">
-    ANALYZE ALL CHARTS
-  </button>
-
-  <div id="analysisResult" class="analysis-result">
-    Analysis will appear here.
-  </div>
-
-</section>
-
-</main>
-
-<footer>
-  JARVIS • AI can be wrong. Verify every trade before acting.
-</footer>
-
-</div>
-
-<script src="script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
