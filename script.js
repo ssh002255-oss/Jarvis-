@@ -276,20 +276,16 @@ async function askAI(text) {
 
   if (action) {
     addActionMessage(action.text, action.label, action.url);
-
-    if (voiceOn) speak(action.text);
-
+    speak(action.text);
     return;
   }
 
   if (!WORKER_URL) {
     const reply =
-      "Mujhe AI se connect karne ke liye Google API aur Cloudflare Worker setup karna hoga. Filhaal app opening aur Google search commands available hain.";
+      "Main JARVIS hoon. Google API aur Cloudflare Worker connect hone ke baad main aapke sawalon ka AI jawab de sakunga. Filhaal app opening aur Google search commands available hain.";
 
     addMessage(reply);
-
-    if (voiceOn) speak(reply);
-
+    speak(reply);
     return;
   }
 
@@ -316,17 +312,16 @@ async function askAI(text) {
     const reply = data.reply || "Mujhe response nahi mila.";
 
     addMessage(reply);
-
-    if (voiceOn) speak(reply);
+    speak(reply);
 
   } catch (e) {
     const reply = "Connection error: " + e.message;
 
     addMessage(reply);
-
-    if (voiceOn) speak(reply);
+    speak(reply);
   }
 }
+
 
 // ==========================================
 // CHAT BUTTONS
