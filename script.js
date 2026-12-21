@@ -1,723 +1,493 @@
-// ==========================================
-// J.A.R.V.I.S PERSONAL AI ASSISTANT
-// Voice + Wake Word + App Actions + Trading
-// ==========================================
-
-// Cloudflare Worker URL yahan baad mein add karna hai.
 const WORKER_URL = "https://jarvisa-ai.ssh002255.workers.dev/";
 
 const $ = id => document.getElementById(id);
-const messages = $("messages");
 
-let recognition = null;
-let voiceOn = false;
+const orb = $("orb");
+const voiceScreen = $("voiceScreen");
+const voiceStatus = $("voiceStatus");
+const voiceHint = $("voiceHint");
+const chat = $("chatMessages");
+const input = $("userInput");
+
 let listening = false;
-let waitingForWakeCommand = false;
-let charts = [];
 let speaking = false;
+let voiceEnabled = true;
+let muted = false;
+let busy = false;
+let recognition = null;
+let selectedImage = null;
+let lastLanguage = "hi-IN";
+let reminders = JSON.parse(localStorage.getItem("jarvis_reminders") || "[]");
 
-// ==========================================
-// CHAT MESSAGES
-// ==========================================
-
-function addMessage(text, who = "assistant") {
-  const el = document.createElement("div");
-  el.className = `bubble ${who}`;
-  el.textContent = text;
-  messages.appendChild(el);
-  messages.scrollTop = messages.scrollHeight;
+function setStatus(text) {
+  $("status").textContent = text;
+  voiceStatus.textContent = text;
 }
 
-function addActionMessage(text, label, url) {
-  const wrap = document.createElement("div");
-  wrap.className = "bubble assistant";
+function addMessage(text, type = "assistant") {
+  const row = document.createElement("div");
+  row.className = "message " + type;
 
-  const msg = document.createElement("div");
-  msg.textContent = text;
-
-  const link = document.createElement("a");
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = label;
-  link.style.cssText =
-    "display:inline-block;margin-top:9px;color:#8feaff;text-decoration:underline;word-break:break-word";
-
-  wrap.append(msg, link);
-  messages.appendChild(wrap);
-  messages.scrollTop = messages.scrollHeight;
-
-  // Automatic opening may be blocked by iPhone Safari.
-  // The visible link remains available to tap.
-  try {
-    const w = window.open(url, "_blank");
-    if (w) w.opener = null;
-  } catch (_) {}
-}
-
-function setStatus(on) {
-  $("status").textContent = on ? "VOICE ACTIVE" : "OFFLINE";
-  $("status").style.color = on ? "#72f5cf" : "#ffb5b5";
-}
-
-// ==========================================
-// VOICE OUTPUT (FEMALE SOFT VOICE)
-// ==========================================
-
-function pickFemaleVoice(wantHindi) {
-  const voices = speechSynthesis.getVoices();
-
-  // iPhone ki female voices: Lekha (Hindi), Veena (Indian English)
-  const order = wantHindi
-    ? ["lekha", "veena", "google hindi", "heera", "samantha"]
-    : ["veena", "lekha", "heera", "samantha", "karen", "moira"];
-
-  for (const name of order) {
-    const v = voices.find(x => x.name.toLowerCase().includes(name));
-    if (v) return v;
+  if (type === "assistant") {
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = "J";
+    row.appendChild(avatar);
   }
 
-  // Fallback: koi bhi Hindi ya Indian English voice
-  return (
-    voices.find(v => /^hi/i.test(v.lang)) ||
-    voices.find(v => /en-IN/i.test(v.lang)) ||
-    null
-  );
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  row.appendChild(bubble);
+
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+  return bubble;
 }
 
-function speak(text) {
-  if (!("speechSynthesis" in window)) {
-    $("voiceState").textContent = "Voice output is not supported in this browser.";
+function detectLanguage(text) {
+  if (/[\u0900-\u097F]/.test(text)) return "hi-IN";
+
+  const hindiWords = /\b(kya|hai|hain|kaise|batao|karo|kholo|mujhe|mera|aap|haan|nahi|kyun|kab|kitna)\b/i;
+  return hindiWords.test(text) ? "hi-IN" : "en-IN";
+}
+
+function getFemaleVoice(lang) {
+  const voices = speechSynthesis.getVoices();
+  const preferred = voices.filter(v => {
+    const name = v.name.toLowerCase();
+    return /female|zira|samantha|google.*hindi|heera|lekha|neerja/i.test(name);
+  });
+
+  return preferred.find(v => v.lang.toLowerCase() === lang.toLowerCase())
+      || preferred.find(v => v.lang.startsWith(lang.slice(0,2)))
+      || voices.find(v => v.lang.toLowerCase() === lang.toLowerCase())
+      || voices.find(v => v.lang.startsWith(lang.slice(0,2)))
+      || voices[0];
+}
+
+function speak(text, lang = lastLanguage) {
+  if (!voiceEnabled || muted || !("speechSynthesis" in window)) return;
+
+  stopSpeaking();
+  speaking = true;
+  voiceScreen.classList.add("speaking");
+  setStatus("JARVIS SPEAKING");
+  voiceHint.textContent = "JARVIS IS SPEAKING";
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = lang;
+  utterance.rate = 1.08;
+  utterance.pitch = 1.12;
+  utterance.volume = 1;
+
+  const voice = getFemaleVoice(lang);
+  if (voice) utterance.voice = voice;
+
+  utterance.onend = () => {
+    speaking = false;
+    voiceScreen.classList.remove("speaking");
+    if (listening) startRecognition();
+    else {
+      setStatus("ONLINE");
+      voiceHint.textContent = "TAP TO TALK";
+    }
+  };
+
+  utterance.onerror = () => {
+    speaking = false;
+    voiceScreen.classList.remove("speaking");
+    setStatus("ONLINE");
+  };
+
+  speechSynthesis.speak(utterance);
+}
+
+function stopSpeaking() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  speaking = false;
+  voiceScreen.classList.remove("speaking");
+}
+
+function setupRecognition() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    voiceStatus.textContent =
+      "Voice recognition is not supported in this browser. Use text chat.";
     return;
   }
 
-  const content = String(text || "").trim();
-  if (!content) return;
+  recognition = new SpeechRecognition();
+  recognition.lang = lastLanguage;
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
 
-  speechSynthesis.cancel();
+  let finalText = "";
+  let silenceTimer;
 
-  const utter = new SpeechSynthesisUtterance(content);
-
-  const hasHindi = /[\u0900-\u097F]/.test(content);
-  const isHinglish = /\b(hai|hoon|karo|kar|raha|ji|boliye|aap|mein|par|ke|ki|ko)\b/i.test(content);
-
-  const voice = pickFemaleVoice(hasHindi || isHinglish);
-
-  if (voice) {
-    utter.voice = voice;
-    utter.lang = voice.lang;
-  } else {
-    utter.lang = hasHindi ? "hi-IN" : "en-IN";
-  }
-
-  // Soft female tone
-  utter.rate = 0.92;
-  utter.pitch = 1.15;
-  utter.volume = 1;
-
-  utter.onstart = () => {
-    speaking = true;
-    $("voiceState").textContent = "JARVIS is speaking...";
+  recognition.onstart = () => {
+    listening = true;
+    voiceScreen.classList.add("listening");
+    setStatus("LISTENING");
+    voiceHint.textContent = "I'M LISTENING";
   };
 
-  utter.onend = () => {
-    speaking = false;
+  recognition.onresult = event => {
+    let interim = "";
 
-    if (voiceOn) {
-      $("voiceState").textContent =
-        waitingForWakeCommand
-          ? "Ji, boliye. Main sun raha hoon."
-          : "Wake word active — Jarvis boliye";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const text = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += text + " ";
+      else interim += text;
+    }
+
+    if (finalText.trim()) {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(() => {
+        const command = finalText.trim();
+        finalText = "";
+        if (command && listening) processCommand(command);
+      }, 550);
+    }
+
+    voiceHint.textContent = interim || "I'M LISTENING";
+  };
+
+  recognition.onerror = event => {
+    if (event.error === "not-allowed") {
+      setStatus("MICROPHONE PERMISSION REQUIRED");
+      stopVoice();
     }
   };
 
-  utter.onerror = e => {
-    speaking = false;
-    $("voiceState").textContent = "Voice output error: " + e.error;
+  recognition.onend = () => {
+    if (listening && !speaking && !busy) {
+      try { recognition.start(); } catch {}
+    }
+  };
+}
+
+function startRecognition() {
+  if (!recognition || !listening || speaking || busy) return;
+  try {
+    recognition.lang = lastLanguage;
+    recognition.start();
+  } catch {}
+}
+
+function startVoice() {
+  if (!recognition) setupRecognition();
+  if (!recognition) return;
+
+  listening = true;
+  stopSpeaking();
+  startRecognition();
+}
+
+function stopVoice() {
+  listening = false;
+  if (recognition) {
+    try { recognition.stop(); } catch {}
+  }
+  voiceScreen.classList.remove("listening", "speaking");
+  voiceHint.textContent = "TAP TO TALK";
+  setStatus("ONLINE");
+}
+
+function toggleVoice() {
+  if (listening) stopVoice();
+  else startVoice();
+}
+
+orb.addEventListener("click", toggleVoice);
+
+$("voiceToggle").addEventListener("click", () => {
+  voiceEnabled = !voiceEnabled;
+  $("voiceToggle").classList.toggle("active", voiceEnabled);
+  if (!voiceEnabled) stopSpeaking();
+});
+
+$("muteBtn").addEventListener("click", () => {
+  muted = !muted;
+  $("muteBtn").classList.toggle("active", !muted);
+  if (muted) stopSpeaking();
+});
+
+$("endBtn").addEventListener("click", () => {
+  stopVoice();
+  stopSpeaking();
+});
+
+function openApp(name) {
+  const apps = {
+    whatsapp: "https://wa.me/",
+    instagram: "https://www.instagram.com/",
+    youtube: "https://www.youtube.com/",
+    google: "https://www.google.com/",
+    facebook: "https://www.facebook.com/",
+    telegram: "https://web.telegram.org/",
+    gmail: "https://mail.google.com/",
+    dhan: "https://web.dhan.co/"
   };
 
-  speechSynthesis.speak(utter);
+  const key = Object.keys(apps).find(k => name.toLowerCase().includes(k));
+  if (key) {
+    window.open(apps[key], "_blank", "noopener");
+    return "Opening " + key + ".";
+  }
+  return null;
 }
 
-// ==========================================
-// APP OPENING COMMANDS
-// ==========================================
+function saveReminder(text, date) {
+  const item = {
+    id: Date.now(),
+    text,
+    time: date,
+    done: false
+  };
 
-const APP_LINKS = {
-  google: "https://www.google.com/",
-  search: "https://www.google.com/",
-  youtube: "https://www.youtube.com/",
-  whatsapp: "https://wa.me/",
-  instagram: "https://www.instagram.com/",
-  facebook: "https://www.facebook.com/",
-  gmail: "https://mail.google.com/",
-  maps: "https://maps.google.com/",
-  "google maps": "https://maps.google.com/",
-  chrome: "https://www.google.com/chrome/",
-  safari: "https://www.apple.com/safari/",
-  spotify: "https://open.spotify.com/",
-  telegram: "https://web.telegram.org/",
-  x: "https://x.com/",
-  twitter: "https://x.com/",
-  amazon: "https://www.amazon.in/",
-  flipkart: "https://www.flipkart.com/",
-  dhan: "https://dhan.co/",
-  chatgpt: "https://chatgpt.com/",
-  calendar: "https://calendar.google.com/",
-  drive: "https://drive.google.com/",
-  photos: "https://photos.google.com/",
-  meet: "https://meet.google.com/"
-};
+  reminders.push(item);
+  localStorage.setItem("jarvis_reminders", JSON.stringify(reminders));
 
-function cleanCommand(s) {
-  return String(s || "")
-    .trim()
-    .replace(/[.!?]+$/g, "")
-    .trim();
+  scheduleReminder(item);
+  return item;
 }
 
-function actionForCommand(raw) {
-  const s = cleanCommand(raw);
+function scheduleReminder(item) {
+  const delay = new Date(item.time).getTime() - Date.now();
 
-  if (!s) return null;
+  if (delay > 0 && delay < 2147480000) {
+    setTimeout(() => {
+      if (item.done) return;
+      const msg = "Reminder: " + item.text;
+      addMessage(msg);
+      speak(msg, detectLanguage(msg));
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("JARVIS Reminder", { body: item.text });
+      }
+    }, delay);
+  }
+}
 
-  let m = s.match(
-    /(?:google\s*(?:par|pe)|google\s+search(?:\s+karo)?\s+for|search\s+google\s+for|search\s+for)\s+(.+?)(?:\s+(?:search\s*karo|search\s*kar|dhundo))?$/i
-  );
-
-  if (m) {
-    const q = m[1].trim();
-
-    return {
-      text: `Google par ${q} search kar raha hoon.`,
-      label: "Open Google search",
-      url: "https://www.google.com/search?q=" + encodeURIComponent(q)
-    };
+function showReminders() {
+  if (!reminders.length) {
+    return "You have no saved reminders.";
   }
 
-  m = s.match(
-    /youtube\s*(?:par|pe)\s+(.+?)\s+(?:search\s*karo|dhundo|find\s*karo)$/i
-  );
+  return reminders.map((r, i) =>
+    `${i + 1}. ${r.text} — ${new Date(r.time).toLocaleString()}`
+  ).join("\n");
+}
 
-  if (m) {
-    const q = m[1].trim();
+function detectCommand(text) {
+  const lower = text.toLowerCase();
 
-    return {
-      text: `YouTube par ${q} search kar raha hoon.`,
-      label: "Open YouTube results",
-      url: "https://www.youtube.com/results?search_query=" + encodeURIComponent(q)
-    };
+  if (/open |kholo |chalao |launch /.test(lower)) {
+    const result = openApp(lower);
+    if (result) return result;
   }
 
-  // WhatsApp message to a phone number.
-  m = s.match(
-    /(?:whatsapp\s*(?:par|pe)\s*)?(?:message|msg)\s+(?:bhejo|send\s+to|to)\s*(\+?[\d\s-]{8,16})\s+(?:ko\s*)?(?:message\s*)?(?:ye\s*)?(?:likho|bhejo|send\s*)?(?:that|saying|:)?\s*(.+)$/i
-  );
+  if (/search |google |dhundo |search karo/.test(lower)) {
+    let query = text
+      .replace(/^(jarvis[:,]?\s*)/i, "")
+      .replace(/^(search|google)\s*/i, "")
+      .replace(/search karo|dhundo/gi, "")
+      .trim();
 
-  if (m) {
-    const phone = m[1].replace(/\D/g, "");
-    const body = m[2].trim();
-
-    return {
-      text: `WhatsApp mein ${phone} ke liye message draft khol raha hoon. Send karne se pehle check kar lijiye.`,
-      label: "Review WhatsApp message",
-      url: `https://wa.me/${phone}?text=${encodeURIComponent(body)}`
-    };
+    if (query) {
+      window.open(
+        "https://www.google.com/search?q=" + encodeURIComponent(query),
+        "_blank",
+        "noopener"
+      );
+      return "Searching Google for " + query;
+    }
   }
 
-  // WhatsApp draft without phone number.
-  m = s.match(
-    /whatsapp\s*(?:par|pe)\s+(?:message|msg)\s+(?:bhejo|likho|type\s*karo)\s+(.+)$/i
-  );
-
-  if (m) {
-    const body = m[1].trim();
-
-    return {
-      text: "WhatsApp message draft khol raha hoon. Recipient choose karke message check karein. Send aap karenge.",
-      label: "Open WhatsApp message draft",
-      url: "https://wa.me/?text=" + encodeURIComponent(body)
-    };
+  if (/time|samay|kitne baje/.test(lower)) {
+    return "The time is " + new Date().toLocaleTimeString();
   }
 
-  m = s.match(
-    /(?:send|bhejo)\s+(?:a\s+)?whatsapp\s+(?:message\s+)?to\s+(\+?[\d\s-]{8,16})\s+(?:saying|that|:)?\s*(.+)$/i
-  );
-
-  if (m) {
-    const phone = m[1].replace(/\D/g, "");
-    const body = m[2].trim();
-
-    return {
-      text: "WhatsApp message draft ready hai. Send se pehle verify karein.",
-      label: "Review WhatsApp draft",
-      url: `https://wa.me/${phone}?text=${encodeURIComponent(body)}`
-    };
+  if (/date|tarikh|aaj ki date/.test(lower)) {
+    return "Today is " + new Date().toLocaleDateString();
   }
 
-  // Open app/site.
-  m = s.match(/(?:open|launch|start|khol|kholo|chalao)\s+(.+)$/i);
-
-  if (!m) {
-    m = s.match(/^(.+?)\s+(?:open\s*karo|kholo|khol\s*do|chalao)$/i);
+  if (/my reminders|show reminders|reminders dikhao/.test(lower)) {
+    return showReminders();
   }
 
-  if (m) {
-    const name = m[1].trim().toLowerCase().replace(/^the\s+/, "");
-
-    const key = Object.keys(APP_LINKS)
-      .sort((a, b) => b.length - a.length)
-      .find(k => name === k || name.includes(k));
-
-    if (key) {
-      return {
-        text: `${key} khol raha hoon. Agar app installed hai aur iPhone link support karta hai, to app mein khul sakta hai.`,
-        label: `Open ${key}`,
-        url: APP_LINKS[key]
-      };
+  if (/set reminder|remind me|reminder lagao|yaad dilana/.test(lower)) {
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
     }
 
-    return {
-      text: `${m[1]} ke liye official app/site search kar raha hoon.`,
-      label: `Find ${m[1]}`,
-      url: "https://www.google.com/search?q=" +
-        encodeURIComponent(m[1] + " official app website")
-    };
+    const when = prompt(
+      "Reminder ka time enter karein (YYYY-MM-DD HH:MM)"
+    );
+    if (!when) return "Reminder cancelled.";
+
+    const date = new Date(when.replace(" ", "T"));
+    if (isNaN(date.getTime()) || date <= new Date()) {
+      return "Please enter a valid future date and time.";
+    }
+
+    const item = saveReminder(text, date.toISOString());
+    return "Reminder saved for " + date.toLocaleString();
   }
 
   return null;
 }
 
-// ==========================================
-// AI CHAT
-// ==========================================
+async function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
-async function askAI(text) {
-  const action = actionForCommand(text);
+$("chartFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
 
+  selectedImage = {
+    mimeType: file.type,
+    data: await fileToBase64(file)
+  };
+
+  addMessage("Trading chart attached: " + file.name, "user");
+  input.value = "Analyze this trading chart";
+  input.focus();
+});
+
+async function askAI(text, image = null) {
+  if (!WORKER_URL || WORKER_URL.includes("YOUR-SUBDOMAIN")) {
+    throw new Error("Please add your Cloudflare Worker URL in script.js.");
+  }
+
+  const endpoint = image ? "/analyze" : "/chat";
+
+  const response = await fetch(WORKER_URL + endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: text,
+      image,
+      language: detectLanguage(text)
+    })
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "AI server error " + response.status);
+  }
+
+  return data.reply || "I could not generate a response.";
+}
+
+async function processCommand(text) {
+  if (!text || busy) return;
+
+  lastLanguage = detectLanguage(text);
   addMessage(text, "user");
 
-  if (action) {
-    addActionMessage(action.text, action.label, action.url);
-    speak(action.text);
+  const localResult = detectCommand(text);
+  if (localResult) {
+    const bubble = addMessage(localResult);
+    if (voiceEnabled) speak(localResult, lastLanguage);
     return;
   }
 
-  if (!WORKER_URL) {
-    const reply =
-      "Main JARVIS hoon. Google API aur Cloudflare Worker connect hone ke baad main aapke sawalon ka AI jawab de sakunga. Filhaal app opening aur Google search commands available hain.";
+  await sendToAI(text, selectedImage);
+}
 
-    addMessage(reply);
-    speak(reply);
-    return;
+async function sendToAI(text, image = null) {
+  if (busy) return;
+  busy = true;
+  stopSpeaking();
+
+  const bubble = addMessage("JARVIS is thinking...");
+  setStatus("PROCESSING");
+  voiceHint.textContent = "THINKING";
+
+  if (recognition) {
+    try { recognition.stop(); } catch {}
   }
 
   try {
-    const r = await fetch(
-      WORKER_URL.replace(/\/$/, "") + "/chat",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          message: text
-        })
-      }
-    );
+    const reply = await askAI(text, image);
+    bubble.textContent = reply;
 
-    const data = await r.json();
-
-    if (!r.ok) {
-      throw new Error(data.error || "Request failed");
+    if (voiceEnabled) speak(reply, lastLanguage);
+    else {
+      busy = false;
+      if (listening) startRecognition();
+      setStatus("ONLINE");
     }
-
-    const reply = data.reply || "Mujhe response nahi mila.";
-
-    addMessage(reply);
-    speak(reply);
-
-  } catch (e) {
-    const reply = "Connection error: " + e.message;
-
-    addMessage(reply);
-    speak(reply);
+  } catch (error) {
+    bubble.textContent = "Error: " + error.message;
+    busy = false;
+    setStatus("CONNECTION ERROR");
+    if (listening) startRecognition();
+  } finally {
+    selectedImage = null;
+    $("chartFile").value = "";
+    if (!speaking) busy = false;
   }
 }
 
-
-// ==========================================
-// CHAT BUTTONS
-// ==========================================
-
-$("sendBtn").addEventListener("click", () => {
-  const t = $("chatInput").value.trim();
-
-  if (!t) return;
-
-  $("chatInput").value = "";
-
-  askAI(t);
-});
-
-$("chatInput").addEventListener("keydown", e => {
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
-    $("sendBtn").click();
-  }
-});
-
-$("clearBtn").addEventListener("click", () => {
-  messages.innerHTML = "";
-  addMessage("Conversation cleared. Main ready hoon.");
-
-  if (voiceOn) {
-    speak("Conversation cleared. Main ready hoon.");
-  }
-});
-
-// ==========================================
-// WAKE WORD RECOGNITION
-// ==========================================
-
-function processVoiceTranscript(transcript) {
-  const said = cleanCommand(transcript);
-
-  // English and Hindi wake-word spellings.
-  const wake = /jarvis|जार्विस|जार्विस्/i;
-
-  if (!waitingForWakeCommand) {
-    if (!wake.test(said)) return;
-
-    const command = cleanCommand(said.replace(wake, ""));
-
-    if (!command) {
-      waitingForWakeCommand = true;
-
-      $("voiceState").textContent = "Ji, boliye. Main sun raha hoon.";
-
-      speak("Ji, boliye. Main sun raha hoon.");
-
-      return;
-    }
-
-    askAI(command);
-
-    return;
-  }
-
-  waitingForWakeCommand = false;
-
-  if (said) {
-    askAI(said);
-  } else {
-    speak("Ji, boliye.");
-    waitingForWakeCommand = true;
-  }
+function sendMessage() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+  input.value = "";
+  processCommand(text);
 }
 
-function startRecognition() {
-  const SR =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+$("sendBtn").addEventListener("click", sendMessage);
 
-  if (!SR) {
-    $("voiceState").textContent =
-      "Is browser mein voice recognition supported nahi hai. Safari browser mein microphone permission check karein.";
-
-    addMessage(
-      "Voice recognition is not available in this browser. Aap typing se commands use kar sakte hain."
-    );
-
-    return;
-  }
-
-  try {
-    recognition = new SR();
-
-    recognition.lang = "hi-IN";
-    recognition.interimResults = false;
-    recognition.continuous = true;
-    recognition.maxAlternatives = 3;
-
-    recognition.onstart = () => {
-      listening = true;
-
-      $("voiceState").textContent =
-        "Wake word active — Jarvis boliye";
-
-      $("rings").classList.add("active");
-
-      setStatus(true);
-    };
-
-    recognition.onresult = e => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) {
-          const transcript = e.results[i][0].transcript;
-          processVoiceTranscript(transcript);
-        }
-      }
-    };
-
-    recognition.onerror = e => {
-      listening = false;
-
-      $("voiceState").textContent =
-        "Voice input error: " + e.error +
-        ". Microphone permission aur internet check karein.";
-    };
-
-    recognition.onend = () => {
-      listening = false;
-
-      if (voiceOn && recognition) {
-        $("voiceState").textContent =
-          "Wake word active — Jarvis boliye";
-
-        setTimeout(() => {
-          if (voiceOn && recognition && !listening) {
-            try {
-              recognition.start();
-            } catch (_) {}
-          }
-        }, 1000);
-      }
-    };
-
-    recognition.start();
-
-  } catch (e) {
-    $("voiceState").textContent =
-      "Microphone start nahi hua. J button dobara tap karein.";
-  }
-}
-
-// ==========================================
-// MAIN VOICE BUTTON
-// ==========================================
-
-$("voiceBtn").addEventListener("click", () => {
-  voiceOn = !voiceOn;
-
-  setStatus(voiceOn);
-
-  if (voiceOn) {
-    waitingForWakeCommand = false;
-
-    $("voiceState").textContent =
-      "Microphone permission allow karein. Phir Jarvis boliye.";
-
-    $("rings").classList.add("active");
-
-    // Unlock speech synthesis from the user's tap.
-    if ("speechSynthesis" in window) {
-      speechSynthesis.getVoices();
-    }
-
-    startRecognition();
-
-  } else {
-    voiceOn = false;
-    waitingForWakeCommand = false;
-
-    if (recognition) {
-      try {
-        recognition.onend = null;
-        recognition.stop();
-      } catch (_) {}
-    }
-
-    recognition = null;
-    listening = false;
-
-    if ("speechSynthesis" in window) {
-      speechSynthesis.cancel();
-    }
-
-    $("rings").classList.remove("active");
-    $("voiceState").textContent = "Voice mode off";
-
-    setStatus(false);
-  }
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter") sendMessage();
 });
 
-// ==========================================
-// ADVANCED TRADING SCREENSHOT WORKFLOW
-// Original upload and timeframe workflow retained.
-// ==========================================
-
-$("chartFiles").addEventListener("change", e => {
-  [...e.target.files].forEach(file => {
-    if (!file.type.startsWith("image/")) return;
-
-    if (file.size > 4 * 1024 * 1024) {
-      addMessage(
-        file.name + " 4 MB se bada hai; chhota screenshot upload karein."
-      );
-      return;
-    }
-
-    if (charts.length >= 4) {
-      addMessage(
-        "Maximum 4 screenshots ek analysis mein upload kar sakte hain."
-      );
-      return;
-    }
-
-    const item = {
-      file,
-      name: file.name,
-      timeframe: "5m",
-      url: URL.createObjectURL(file)
-    };
-
-    charts.push(item);
-
-    renderUploads();
+document.querySelectorAll("[data-command]").forEach(button => {
+  button.addEventListener("click", () => {
+    input.value = button.dataset.command;
+    sendMessage();
   });
-
-  e.target.value = "";
 });
 
-function renderUploads() {
-  $("uploads").innerHTML = "";
-
-  charts.forEach((c, i) => {
-    const card = document.createElement("div");
-    card.className = "upload-card";
-
-    const img = document.createElement("img");
-    img.src = c.url;
-    img.alt = c.name;
-
-    const name = document.createElement("small");
-    name.textContent = c.name;
-
-    const sel = document.createElement("select");
-
-    [
-      "1m",
-      "5m",
-      "15m",
-      "1h",
-      "4h",
-      "Daily",
-      "Unknown"
-    ].forEach(v => {
-      const o = document.createElement("option");
-
-      o.value = v;
-      o.textContent = v;
-      o.selected = v === c.timeframe;
-
-      sel.appendChild(o);
-    });
-
-    sel.addEventListener("change", () => {
-      c.timeframe = sel.value;
-    });
-
-    const del = document.createElement("button");
-
-    del.textContent = "Remove";
-
-    del.addEventListener("click", () => {
-      URL.revokeObjectURL(c.url);
-
-      charts.splice(i, 1);
-
-      renderUploads();
-    });
-
-    card.append(img, name, sel, del);
-
-    $("uploads").appendChild(card);
-  });
-}
-
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-
-    r.onload = () => resolve(r.result.split(",")[1]);
-
-    r.onerror = reject;
-
-    r.readAsDataURL(file);
-  });
-}
-
-// ==========================================
-// TRADING ANALYSIS REQUEST
-// ==========================================
-
-$("analyzeBtn").addEventListener("click", async () => {
-  const out = $("analysisResult");
-
-  if (!WORKER_URL) {
-    out.textContent =
-      "Pehle script.js mein Cloudflare WORKER_URL set karein.";
-    return;
-  }
-
-  if (!charts.length) {
-    out.textContent =
-      "Pehle kam se kam ek chart screenshot upload karein.";
-    return;
-  }
-
-  out.textContent =
-    "Charts upload aur analyze ho rahe hain. Kripya wait karein...";
-
-  try {
-    const images = await Promise.all(
-      charts.map(async c => ({
-        mimeType: c.file.type,
-        data: await fileToBase64(c.file),
-        timeframe: c.timeframe,
-        name: c.name
-      }))
-    );
-
-    const r = await fetch(
-      WORKER_URL.replace(/\/$/, "") + "/analyze",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          instrument: $("instrument").value,
-          price: $("price").value,
-          images
-        })
-      }
-    );
-
-    const data = await r.json();
-
-    if (!r.ok) {
-      throw new Error(data.error || "Analysis failed");
-    }
-
-    out.textContent =
-      data.analysis || "No analysis returned.";
-
-  } catch (e) {
-    out.textContent =
-      "Analysis error: " + e.message;
-  }
+$("menuBtn").addEventListener("click", () => {
+  $("menuPanel").classList.toggle("hidden");
 });
 
-// ==========================================
-// SERVICE WORKER REGISTRATION
-// ==========================================
+$("closeMenu").addEventListener("click", () => {
+  $("menuPanel").classList.add("hidden");
+});
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./service-worker.js")
-      .catch(() => {});
-  });
+$("reminderListBtn").addEventListener("click", () => {
+  addMessage(showReminders());
+  $("menuPanel").classList.add("hidden");
+});
+
+$("clearChat").addEventListener("click", () => {
+  chat.replaceChildren();
+  addMessage("Chat cleared. How can I help you?");
+});
+
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 }
+
+setupRecognition();
+reminders.forEach(scheduleReminder);
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+}
+
+setStatus("ONLINE");
