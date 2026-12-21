@@ -1,10 +1,12 @@
 {
   "name": "JARVIS AI Assistant",
   "short_name": "JARVIS",
+  "description": "Personal AI Voice Assistant",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#050b18",
-  "theme_color": "#050b18",
+  "background_color": "#050914",
+  "theme_color": "#050914",
+  "orientation": "portrait",
   "icons": [
     {
       "src": "icon.svg",
